@@ -1,18 +1,6 @@
-import dynamic from "next/dynamic";
 import { Map } from "lucide-react";
 import { prisma } from "@/lib/db";
-
-const MapClient = dynamic(() => import("@/components/map-client"), {
-  ssr: false,
-  loading: () => (
-    <div
-      className="rounded-xl border border-border bg-muted/20 flex items-center justify-center"
-      style={{ height: 540 }}
-    >
-      <p className="text-sm text-muted-foreground">Chargement de la carte…</p>
-    </div>
-  ),
-});
+import MapWrapper from "@/components/map-wrapper";
 
 export default async function MapPage() {
   const prospects = await prisma.prospect.findMany({
@@ -39,7 +27,7 @@ export default async function MapPage() {
         </p>
       </div>
 
-      <MapClient prospects={prospects as any} />
+      <MapWrapper prospects={prospects as any} />
     </div>
   );
 }
