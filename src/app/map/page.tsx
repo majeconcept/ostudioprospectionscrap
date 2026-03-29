@@ -1,13 +1,32 @@
-import {
-  Card,
-  CardHeader,
-  CardTitle,
-  CardContent,
-  CardDescription,
-} from "@/components/ui/card";
+import dynamic from "next/dynamic";
 import { Map } from "lucide-react";
+import { prisma } from "@/lib/db";
 
-export default function MapPage() {
+const MapClient = dynamic(() => import("@/components/map-client"), {
+  ssr: false,
+  loading: () => (
+    <div
+      className="rounded-xl border border-border bg-muted/20 flex items-center justify-center"
+      style={{ height: 540 }}
+    >
+      <p className="text-sm text-muted-foreground">Chargement de la carte…</p>
+    </div>
+  ),
+});
+
+export default async function MapPage() {
+  const prospects = await prisma.prospect.findMany({
+    select: {
+      id: true,
+      nomEntreprise: true,
+      type: true,
+      ville: true,
+      score: true,
+      statutPipeline: true,
+    },
+    orderBy: { score: "desc" },
+  });
+
   return (
     <div className="p-6 space-y-6">
       <div>
@@ -16,30 +35,11 @@ export default function MapPage() {
           Carte
         </h1>
         <p className="text-sm text-muted-foreground">
-          Visualisation g&eacute;ographique des prospects
+          {prospects.length} prospect{prospects.length > 1 ? "s" : ""} — Canton de Vaud
         </p>
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Carte interactive</CardTitle>
-          <CardDescription>Bient&ocirc;t disponible</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="flex flex-col items-center justify-center py-16 text-center">
-            <Map className="h-12 w-12 text-muted-foreground mb-4" />
-            <h3 className="text-lg font-medium mb-2">
-              Carte interactive &mdash; Bient&ocirc;t disponible
-            </h3>
-            <p className="text-sm text-muted-foreground max-w-md">
-              Cette fonctionnalit&eacute; affichera vos prospects sur une carte
-              interactive du Canton de Vaud. Vous pourrez visualiser la
-              r&eacute;partition g&eacute;ographique, identifier les zones de
-              concentration et planifier vos visites.
-            </p>
-          </div>
-        </CardContent>
-      </Card>
+      <MapClient prospects={prospects as any} />
     </div>
   );
 }
