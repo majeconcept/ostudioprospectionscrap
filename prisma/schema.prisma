@@ -1,0 +1,116 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum ProspectType {
+  architecte
+  decorateur
+  poseur
+}
+
+enum PipelineStatus {
+  identifie
+  contacte
+  rdv
+  echantillons
+  chantier
+  actif
+}
+
+enum Specialisation {
+  residentiel_luxe
+  hotellerie
+  commercial
+  renovation
+  neuf
+  bureaux
+  public
+}
+
+enum ProspectSource {
+  sia
+  local_ch
+  fao
+  google
+  manual
+  referral
+}
+
+model Prospect {
+  id                  String          @id @default(cuid())
+  nomEntreprise       String
+  type                ProspectType
+  adresse             String?
+  ville               String?
+  codePostal          String?
+  canton              String          @default("VD")
+  siteWeb             String?
+  instagram           String?
+  linkedinEntreprise  String?
+  tailleEquipe        Int?
+  anneeCreation       Int?
+  score               Int             @default(0)
+  statutPipeline      PipelineStatus  @default(identifie)
+  source              ProspectSource  @default(manual)
+  specialisations     Specialisation[]
+  telephone           String?
+  email               String?
+
+  contacts            Contact[]
+  notes               Note[]
+  projets             ProjetDetecte[]
+
+  creeLe              DateTime        @default(now())
+  misAJourLe          DateTime        @updatedAt
+
+  @@index([canton])
+  @@index([type])
+  @@index([statutPipeline])
+  @@index([score(sort: Desc)])
+}
+
+model Contact {
+  id         String   @id @default(cuid())
+  nom        String
+  role       String?
+  email      String?
+  telephone  String?
+  linkedin   String?
+  principal  Boolean  @default(false)
+
+  prospect   Prospect @relation(fields: [prospectId], references: [id], onDelete: Cascade)
+  prospectId String
+
+  creeLe     DateTime @default(now())
+}
+
+model Note {
+  id         String   @id @default(cuid())
+  contenu    String
+  type       String   @default("note")
+
+  prospect   Prospect @relation(fields: [prospectId], references: [id], onDelete: Cascade)
+  prospectId String
+
+  creeLe     DateTime @default(now())
+}
+
+model ProjetDetecte {
+  id            String   @id @default(cuid())
+  titre         String
+  description   String?
+  source        String
+  localisation  String?
+  typeProjet    String?
+  urlSource     String?
+
+  prospect      Prospect? @relation(fields: [prospectId], references: [id], onDelete: SetNull)
+  prospectId    String?
+
+  dateDetection DateTime @default(now())
+}
