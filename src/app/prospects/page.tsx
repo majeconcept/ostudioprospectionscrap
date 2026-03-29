@@ -25,7 +25,6 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Button } from "@/components/ui/button";
 import { Plus, Users } from "lucide-react";
 import Link from "next/link";
 
@@ -51,12 +50,13 @@ export default async function ProspectsPage({
             {prospects.length}
           </Badge>
         </div>
-        <Button asChild>
-          <Link href="/prospects/new">
-            <Plus className="h-4 w-4 mr-2" />
-            Ajouter
-          </Link>
-        </Button>
+        <Link
+          href="/prospects/new"
+          className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg bg-primary text-primary-foreground text-sm font-medium transition-colors hover:bg-primary/80"
+        >
+          <Plus className="h-4 w-4" />
+          Ajouter
+        </Link>
       </div>
 
       <ProspectFilters
