@@ -219,23 +219,25 @@ export async function getProspectsByStatus() {
 // ---------------------------------------------------------------------------
 // getCandidats
 // ---------------------------------------------------------------------------
-export async function getCandidats(filters?: { statut?: string; page?: number }) {
+export async function getCandidats(filters?: { statut?: string }) {
   const statut = filters?.statut ?? "en_attente";
-  const page = filters?.page ?? 1;
-  const take = 50;
-  const skip = (page - 1) * take;
 
   const [items, total] = await Promise.all([
     prisma.prospectCandidat.findMany({
       where: { statut },
       orderBy: { scrapedAt: "desc" },
-      take,
-      skip,
     }),
     prisma.prospectCandidat.count({ where: { statut } }),
   ]);
 
-  return { items, total, page };
+  return { items, total };
+}
+
+// ---------------------------------------------------------------------------
+// getCandidat
+// ---------------------------------------------------------------------------
+export async function getCandidat(id: string) {
+  return prisma.prospectCandidat.findUnique({ where: { id } });
 }
 
 // ---------------------------------------------------------------------------

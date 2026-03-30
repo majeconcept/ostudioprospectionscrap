@@ -458,6 +458,89 @@ export async function enrichOne(
   return { updated: 0, fields: [] };
 }
 
+// ─── lookupProspect : lookup sans sauvegarde DB (pour preview) ───────────────
+
+export interface LookupResult extends EnrichUpdate {
+  /** Titre de la page web si trouvé */
+  siteTitle?: string;
+  /** Description meta de la page web */
+  siteDescription?: string;
+}
+
+export async function lookupProspect(input: {
+  nomEntreprise: string;
+  ville?: string | null;
+  codePostal?: string | null;
+  adresse?: string | null;
+  telephone?: string | null;
+  email?: string | null;
+  siteWeb?: string | null;
+  uid?: string | null;
+}): Promise<LookupResult> {
+  const result: LookupResult = {};
+  const ville = input.ville ?? "";
+
+  // Phase 1 : répertoires en parallèle
+  const [zefixResult, localChResult, annuaireResult] = await Promise.all([
+    !input.adresse
+      ? (input.uid
+          ? fetchZefixDetail(input.uid).then((d) => d ? { ...d, uid: input.uid! } : null)
+          : zefixSearchAndDetail(input.nomEntreprise, input.ville ?? null))
+      : Promise.resolve(null),
+    ville ? searchLocalCh(input.nomEntreprise, ville) : Promise.resolve(null),
+    ville ? searchAnnuaire(input.nomEntreprise, ville) : Promise.resolve(null),
+  ]);
+
+  if (zefixResult) {
+    if (zefixResult.uid && !input.uid) result.uid = zefixResult.uid;
+    if (zefixResult.adresse && !input.adresse) result.adresse = zefixResult.adresse;
+    if (zefixResult.codePostal && !input.codePostal) result.codePostal = zefixResult.codePostal;
+    if (zefixResult.ville && !input.ville) result.ville = zefixResult.ville;
+  }
+
+  const needsPhone = !input.telephone;
+  const needsWeb = !input.siteWeb;
+  if (localChResult?.telephone && needsPhone) result.telephone = localChResult.telephone;
+  if (localChResult?.siteWeb && needsWeb) result.siteWeb = localChResult.siteWeb;
+  if (localChResult?.adresse && !input.adresse && !result.adresse) result.adresse = localChResult.adresse;
+  if (annuaireResult?.telephone && !result.telephone && needsPhone) result.telephone = annuaireResult.telephone;
+  if (annuaireResult?.siteWeb && !result.siteWeb && needsWeb) result.siteWeb = annuaireResult.siteWeb;
+
+  // Phase 2 : découverte site web
+  const siteUrl = result.siteWeb ?? input.siteWeb;
+  if (!siteUrl && ville) {
+    const discovered = await discoverWebsite(input.nomEntreprise, ville);
+    if (discovered) result.siteWeb = discovered;
+  }
+
+  // Phase 3 : scraping site web
+  const finalSite = result.siteWeb ?? input.siteWeb;
+  if (finalSite) {
+    const web = await extractContactFromWebsite(finalSite);
+    if (web.email && !input.email) result.email = web.email;
+    if (web.telephone && !input.telephone && !result.telephone) result.telephone = web.telephone;
+    if (web.instagram) result.instagram = web.instagram;
+    if (web.linkedin) result.linkedinEntreprise = web.linkedin;
+    if (web.tailleEquipe) result.tailleEquipe = web.tailleEquipe;
+    if (web.anneeCreation) result.anneeCreation = web.anneeCreation;
+
+    // Méta de la page d'accueil
+    try {
+      const homeHtml = await fetchHtml(finalSite, 8000);
+      if (homeHtml) {
+        const $ = cheerio.load(homeHtml);
+        const title = $("title").first().text().trim();
+        const desc = $('meta[name="description"]').attr("content")?.trim()
+          ?? $('meta[property="og:description"]').attr("content")?.trim();
+        if (title) result.siteTitle = title;
+        if (desc) result.siteDescription = desc;
+      }
+    } catch { /* ignore */ }
+  }
+
+  return result;
+}
+
 // ─── Calcul de complétude (0–100) ────────────────────────────────────────────
 
 export function computeCompletude(p: {

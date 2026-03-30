@@ -12,6 +12,7 @@ import {
 import { getScoreColor } from "@/lib/scoring";
 import { ProspectFilters } from "@/components/prospect-filters";
 import { SortLink } from "@/components/sort-link";
+import { Pager } from "@/components/pager";
 import { Suspense } from "react";
 import {
   Card,
@@ -29,7 +30,7 @@ import {
 import { Plus, Users, Phone, Mail, Globe, MapPin } from "lucide-react";
 import Link from "next/link";
 
-type SortCol = "nom" | "ville" | "canton" | "score" | "completude" | "date";
+type SortCol = "nom" | "type" | "ville" | "canton" | "score" | "completude" | "date";
 type SortOrder = "asc" | "desc";
 
 function completudeDots(score: number) {
@@ -69,12 +70,14 @@ export default async function ProspectsPage({
 }: {
   searchParams: Promise<{
     type?: string; statut?: string; q?: string;
-    sort?: string; order?: string;
+    sort?: string; order?: string; page?: string;
   }>;
 }) {
-  const { type, statut, q, sort, order } = await searchParams;
+  const { type, statut, q, sort, order, page: pageParam } = await searchParams;
   const sortCol = (sort as SortCol) ?? "score";
   const sortOrder: SortOrder = order === "desc" ? "desc" : "asc";
+  const PAGE_SIZE = 50;
+  const currentPage = Math.max(1, parseInt(pageParam ?? "1", 10));
 
   const raw = await getProspects({ type, statutPipeline: statut, q });
 
@@ -90,6 +93,9 @@ export default async function ProspectsPage({
     switch (sortCol) {
       case "nom":
         cmp = a.nomEntreprise.localeCompare(b.nomEntreprise, "fr");
+        break;
+      case "type":
+        cmp = a.type.localeCompare(b.type, "fr");
         break;
       case "ville":
         cmp = (a.ville ?? "").localeCompare(b.ville ?? "", "fr");
@@ -109,6 +115,8 @@ export default async function ProspectsPage({
     }
     return sortOrder === "asc" ? cmp : -cmp;
   });
+
+  const paged = sorted.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
 
   return (
     <div className="p-6 space-y-6">
@@ -151,7 +159,9 @@ export default async function ProspectsPage({
                   <TableHead>
                     <SortLink column="nom">Entreprise</SortLink>
                   </TableHead>
-                  <TableHead>Type</TableHead>
+                  <TableHead>
+                    <SortLink column="type">Type</SortLink>
+                  </TableHead>
                   <TableHead>
                     <SortLink column="ville">Ville</SortLink>
                   </TableHead>
@@ -172,7 +182,7 @@ export default async function ProspectsPage({
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {sorted.map((p) => (
+                {paged.map((p) => (
                   <TableRow key={p.id}>
                     <TableCell>
                       <Link
@@ -218,6 +228,7 @@ export default async function ProspectsPage({
               </TableBody>
             </Table>
           )}
+          <Pager total={sorted.length} pageSize={PAGE_SIZE} currentPage={currentPage} />
         </CardContent>
       </Card>
       </Suspense>
