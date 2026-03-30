@@ -159,70 +159,107 @@ async function main() {
   const existing = await prisma.prospect.count();
   console.log(`Prospects déjà en DB: ${existing}\n`);
 
+  // ── Créer le ScrapeRun ──────────────────────────────────────────────────────
+  const run = await prisma.scrapeRun.create({
+    data: { source: "zefix", canton: "VD", statut: "en_cours" },
+  });
+
   const seenUids = new Set<string>();
   let totalInserted = 0;
   let totalSkipped = 0;
+  const erreurs: string[] = [];
 
-  for (const target of SEARCH_TARGETS) {
-    console.log(`\n📂 "${target.term}" → ${target.type}`);
+  try {
+    for (const target of SEARCH_TARGETS) {
+      console.log(`\n📂 "${target.term}" → ${target.type}`);
 
-    let firms: ZefixFirm[];
-    try {
-      firms = await fetchVDFirms(target.term);
-    } catch (err) {
-      console.error(`  ⚠️  Erreur réseau, terme ignoré: ${err}`);
-      continue;
-    }
-
-    console.log(`  → ${firms.length} entreprises VD`);
-
-    for (const firm of firms) {
-      if (seenUids.has(firm.uid)) { totalSkipped++; continue; }
-      seenUids.add(firm.uid);
-
-      const dup = await prisma.prospect.findFirst({
-        where: {
-          nomEntreprise: { equals: firm.name, mode: "insensitive" },
-          ville: { equals: firm.legalSeat, mode: "insensitive" },
-        },
-        select: { id: true },
-      });
-      if (dup) { totalSkipped++; continue; }
-
-      const type = detectType(firm.name, target.type);
-      const specs = detectSpecs(firm.name, target.specialisations);
-
-      const created = await prisma.prospect.create({
-        data: {
-          nomEntreprise: firm.name,
-          type,
-          ville: firm.legalSeat,
-          canton: "VD",
-          source: "local_ch",
-          specialisations: specs as any[],
-          score: 0,
-        },
-      });
-
-      const score = calculateScore(created);
-      if (score > 0) {
-        await prisma.prospect.update({ where: { id: created.id }, data: { score } });
+      let firms: ZefixFirm[];
+      try {
+        firms = await fetchVDFirms(target.term);
+      } catch (err) {
+        const msg = `terme "${target.term}": ${err}`;
+        console.error(`  ⚠️  Erreur réseau, terme ignoré: ${err}`);
+        erreurs.push(msg);
+        continue;
       }
 
-      totalInserted++;
-      if (totalInserted % 25 === 0) process.stdout.write(`  ✓ ${totalInserted} insérés...\r`);
+      console.log(`  → ${firms.length} entreprises VD`);
+
+      for (const firm of firms) {
+        if (seenUids.has(firm.uid)) { totalSkipped++; continue; }
+        seenUids.add(firm.uid);
+
+        const dup = await prisma.prospect.findFirst({
+          where: {
+            nomEntreprise: { equals: firm.name, mode: "insensitive" },
+            ville: { equals: firm.legalSeat, mode: "insensitive" },
+          },
+          select: { id: true },
+        });
+        if (dup) { totalSkipped++; continue; }
+
+        const type = detectType(firm.name, target.type);
+        const specs = detectSpecs(firm.name, target.specialisations);
+
+        const created = await prisma.prospect.create({
+          data: {
+            nomEntreprise: firm.name,
+            type,
+            ville: firm.legalSeat,
+            canton: "VD",
+            source: "local_ch",
+            specialisations: specs as any[],
+            score: 0,
+          },
+        });
+
+        const score = calculateScore(created);
+        if (score > 0) {
+          await prisma.prospect.update({ where: { id: created.id }, data: { score } });
+        }
+
+        totalInserted++;
+        if (totalInserted % 25 === 0) process.stdout.write(`  ✓ ${totalInserted} insérés...\r`);
+      }
     }
+
+    const finalCount = await prisma.prospect.count();
+
+    // ── Clôturer le run ────────────────────────────────────────────────────────
+    await prisma.scrapeRun.update({
+      where: { id: run.id },
+      data: {
+        finLe: new Date(),
+        nbTrouves: totalInserted + totalSkipped,
+        nbNouveau: totalInserted,
+        nbDoublons: totalSkipped,
+        statut: "termine",
+        erreurs: erreurs.length > 0 ? erreurs : undefined,
+      },
+    });
+
+    console.log("\n\n" + "=".repeat(50));
+    console.log(`✅ Terminé!`);
+    console.log(`   Insérés  : ${totalInserted}`);
+    console.log(`   Ignorés  : ${totalSkipped} (doublons)`);
+    console.log(`   Total DB : ${finalCount}`);
+
+  } catch (err) {
+    await prisma.scrapeRun.update({
+      where: { id: run.id },
+      data: {
+        finLe: new Date(),
+        nbTrouves: totalInserted + totalSkipped,
+        nbNouveau: totalInserted,
+        nbDoublons: totalSkipped,
+        statut: "erreur",
+        erreurs: [String(err), ...erreurs],
+      },
+    });
+    throw err;
+  } finally {
+    await prisma.$disconnect();
   }
-
-  const finalCount = await prisma.prospect.count();
-
-  console.log("\n\n" + "=".repeat(50));
-  console.log(`✅ Terminé!`);
-  console.log(`   Insérés  : ${totalInserted}`);
-  console.log(`   Ignorés  : ${totalSkipped} (doublons)`);
-  console.log(`   Total DB : ${finalCount}`);
-
-  await prisma.$disconnect();
 }
 
 main().catch((err) => {

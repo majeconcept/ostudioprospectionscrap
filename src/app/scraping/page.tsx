@@ -17,6 +17,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Bot, Activity, Search, Clock } from "lucide-react";
+import { ScrapingTrigger } from "./scraping-trigger";
 
 function statutBadge(statut: string) {
   const map: Record<string, string> = {
@@ -57,12 +58,16 @@ export default async function ScrapingPage() {
     _sum: { nbTrouves: true, nbNouveau: true },
   });
   const lastRun = runs[0] ?? null;
+  const hasRunning = runs.some((r) => r.statut === "en_cours");
 
   return (
     <div className="p-6 space-y-6">
-      <div className="flex items-center gap-3">
-        <Bot className="h-6 w-6" />
-        <h1 className="text-2xl font-semibold tracking-tight">Dashboard Scraping</h1>
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <Bot className="h-6 w-6" />
+          <h1 className="text-2xl font-semibold tracking-tight">Dashboard Scraping</h1>
+        </div>
+        <ScrapingTrigger isRunning={hasRunning} />
       </div>
 
       {/* Stats cards */}
@@ -131,6 +136,9 @@ export default async function ScrapingPage() {
             <div className="flex flex-col items-center justify-center py-16 text-center">
               <Bot className="h-10 w-10 text-muted-foreground mb-3" />
               <p className="text-sm text-muted-foreground">Aucun run enregistré.</p>
+              <p className="text-xs text-muted-foreground mt-1">
+                Lancez votre premier scraping avec le bouton ci-dessus.
+              </p>
             </div>
           ) : (
             <Table>
