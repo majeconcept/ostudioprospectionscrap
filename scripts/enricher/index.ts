@@ -40,6 +40,7 @@ async function main() {
       id: true, nomEntreprise: true, ville: true, adresse: true,
       codePostal: true, telephone: true, email: true, siteWeb: true,
       instagram: true, linkedinEntreprise: true, source: true,
+      tailleEquipe: true, anneeCreation: true, uid: true,
     },
   });
 

@@ -210,6 +210,7 @@ async function main() {
             source: "local_ch",
             specialisations: specs as any[],
             score: 0,
+            uid: firm.uid,
           },
         });
 

@@ -365,6 +365,9 @@ export async function enrichProspect(id: string): Promise<{ fields: string[] }> 
       siteWeb: true,
       instagram: true,
       linkedinEntreprise: true,
+      tailleEquipe: true,
+      anneeCreation: true,
+      uid: true,
       source: true,
     },
   });

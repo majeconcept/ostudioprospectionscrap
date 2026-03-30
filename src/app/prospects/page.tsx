@@ -1,6 +1,7 @@
 export const dynamic = "force-dynamic";
 
 import { getProspects } from "@/lib/actions";
+import { computeCompletude } from "@/lib/enrich";
 import {
   PROSPECT_TYPES,
   PIPELINE_STATUSES,
@@ -10,10 +11,10 @@ import {
 } from "@/lib/constants";
 import { getScoreColor } from "@/lib/scoring";
 import { ProspectFilters } from "@/components/prospect-filters";
+import { SortLink } from "@/components/sort-link";
+import { Suspense } from "react";
 import {
   Card,
-  CardHeader,
-  CardTitle,
   CardContent,
 } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -25,20 +26,88 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Plus, Users } from "lucide-react";
+import { Plus, Users, Phone, Mail, Globe, MapPin } from "lucide-react";
 import Link from "next/link";
+
+type SortCol = "nom" | "ville" | "canton" | "score" | "completude" | "date";
+type SortOrder = "asc" | "desc";
+
+function completudeDots(score: number) {
+  const color =
+    score >= 70 ? "bg-green-400" : score >= 40 ? "bg-yellow-400" : "bg-zinc-600";
+  const filled = Math.round(score / 25); // 0–4 dots
+  return (
+    <span className="inline-flex gap-0.5" title={`${score}% complété`}>
+      {[0, 1, 2, 3].map((i) => (
+        <span
+          key={i}
+          className={`w-1.5 h-1.5 rounded-full ${i < filled ? color : "bg-zinc-700"}`}
+        />
+      ))}
+    </span>
+  );
+}
+
+function infoIcons(p: {
+  telephone: string | null;
+  email: string | null;
+  siteWeb: string | null;
+  adresse: string | null;
+}) {
+  return (
+    <span className="inline-flex gap-1.5">
+      <Phone className={`h-3 w-3 ${p.telephone ? "text-green-400" : "text-zinc-700"}`} />
+      <Mail className={`h-3 w-3 ${p.email ? "text-green-400" : "text-zinc-700"}`} />
+      <Globe className={`h-3 w-3 ${p.siteWeb ? "text-green-400" : "text-zinc-700"}`} />
+      <MapPin className={`h-3 w-3 ${p.adresse ? "text-green-400" : "text-zinc-700"}`} />
+    </span>
+  );
+}
 
 export default async function ProspectsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ type?: string; statut?: string; q?: string }>;
+  searchParams: Promise<{
+    type?: string; statut?: string; q?: string;
+    sort?: string; order?: string;
+  }>;
 }) {
-  const { type, statut, q } = await searchParams;
+  const { type, statut, q, sort, order } = await searchParams;
+  const sortCol = (sort as SortCol) ?? "score";
+  const sortOrder: SortOrder = order === "desc" ? "desc" : "asc";
 
-  const prospects = await getProspects({
-    type,
-    statutPipeline: statut,
-    q,
+  const raw = await getProspects({ type, statutPipeline: statut, q });
+
+  // Attacher le score de complétude
+  const prospects = raw.map((p) => ({
+    ...p,
+    completude: computeCompletude(p),
+  }));
+
+  // Tri
+  const sorted = [...prospects].sort((a, b) => {
+    let cmp = 0;
+    switch (sortCol) {
+      case "nom":
+        cmp = a.nomEntreprise.localeCompare(b.nomEntreprise, "fr");
+        break;
+      case "ville":
+        cmp = (a.ville ?? "").localeCompare(b.ville ?? "", "fr");
+        break;
+      case "canton":
+        cmp = a.canton.localeCompare(b.canton, "fr");
+        break;
+      case "score":
+        cmp = a.score - b.score;
+        break;
+      case "completude":
+        cmp = a.completude - b.completude;
+        break;
+      case "date":
+        cmp = new Date(a.creeLe).getTime() - new Date(b.creeLe).getTime();
+        break;
+    }
+    return sortOrder === "asc" ? cmp : -cmp;
   });
 
   return (
@@ -47,7 +116,7 @@ export default async function ProspectsPage({
         <div className="flex items-center gap-3">
           <h1 className="text-2xl font-semibold tracking-tight">Prospects</h1>
           <Badge variant="secondary" className="font-mono">
-            {prospects.length}
+            {sorted.length}
           </Badge>
         </div>
         <Link
@@ -65,9 +134,10 @@ export default async function ProspectsPage({
         currentSearch={q}
       />
 
+      <Suspense>
       <Card>
         <CardContent className="p-0">
-          {prospects.length === 0 ? (
+          {sorted.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-12 text-center">
               <Users className="h-10 w-10 text-muted-foreground mb-3" />
               <p className="text-sm text-muted-foreground">
@@ -78,17 +148,31 @@ export default async function ProspectsPage({
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Entreprise</TableHead>
+                  <TableHead>
+                    <SortLink column="nom">Entreprise</SortLink>
+                  </TableHead>
                   <TableHead>Type</TableHead>
-                  <TableHead>Ville</TableHead>
-                  <TableHead className="text-right">Score</TableHead>
+                  <TableHead>
+                    <SortLink column="ville">Ville</SortLink>
+                  </TableHead>
+                  <TableHead>
+                    <SortLink column="canton">Canton</SortLink>
+                  </TableHead>
+                  <TableHead className="text-right">
+                    <SortLink column="score" className="justify-end w-full">Score</SortLink>
+                  </TableHead>
+                  <TableHead>
+                    <SortLink column="completude">Infos</SortLink>
+                  </TableHead>
                   <TableHead>Statut</TableHead>
                   <TableHead>Source</TableHead>
-                  <TableHead className="text-right">Date</TableHead>
+                  <TableHead className="text-right">
+                    <SortLink column="date" className="justify-end w-full">Date</SortLink>
+                  </TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {prospects.map((p) => (
+                {sorted.map((p) => (
                   <TableRow key={p.id}>
                     <TableCell>
                       <Link
@@ -99,25 +183,27 @@ export default async function ProspectsPage({
                       </Link>
                     </TableCell>
                     <TableCell>
-                      <Badge
-                        variant="outline"
-                        className={getTypeColor(p.type)}
-                      >
+                      <Badge variant="outline" className={getTypeColor(p.type)}>
                         {PROSPECT_TYPES[p.type]}
                       </Badge>
                     </TableCell>
-                    <TableCell className="text-muted-foreground">
+                    <TableCell className="text-muted-foreground text-sm">
                       {p.ville ?? "\u2014"}
                     </TableCell>
-                    <TableCell
-                      className={`text-right font-mono ${getScoreColor(p.score)}`}
-                    >
+                    <TableCell className="text-muted-foreground text-xs font-mono">
+                      {p.canton}
+                    </TableCell>
+                    <TableCell className={`text-right font-mono ${getScoreColor(p.score)}`}>
                       {p.score}
                     </TableCell>
                     <TableCell>
-                      <Badge
-                        className={`${getPipelineColor(p.statutPipeline)} text-white border-0`}
-                      >
+                      <div className="flex items-center gap-2">
+                        {completudeDots(p.completude)}
+                        {infoIcons(p)}
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <Badge className={`${getPipelineColor(p.statutPipeline)} text-white border-0`}>
                         {PIPELINE_STATUSES[p.statutPipeline]}
                       </Badge>
                     </TableCell>
@@ -134,6 +220,7 @@ export default async function ProspectsPage({
           )}
         </CardContent>
       </Card>
+      </Suspense>
     </div>
   );
 }
