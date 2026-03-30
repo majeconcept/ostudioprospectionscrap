@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AppSidebar } from "@/components/app-sidebar";
+import { prisma } from "@/lib/db";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -15,16 +16,20 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "ProspectVD — Prospection Canton de Vaud",
+  title: "OSTUDIO Prospection",
   description:
     "Fichier de prospection pour prescripteurs matériaux haut de gamme",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const pendingCount = await prisma.prospectCandidat
+    .count({ where: { statut: "en_attente" } })
+    .catch(() => 0);
+
   return (
     <html
       lang="fr"
@@ -32,7 +37,7 @@ export default function RootLayout({
     >
       <body className="min-h-full flex bg-background text-foreground">
         <TooltipProvider>
-          <AppSidebar />
+          <AppSidebar pendingCount={pendingCount} />
           <main className="flex-1 overflow-auto">{children}</main>
         </TooltipProvider>
       </body>

@@ -217,6 +217,120 @@ export async function getProspectsByStatus() {
 }
 
 // ---------------------------------------------------------------------------
+// getCandidats
+// ---------------------------------------------------------------------------
+export async function getCandidats(filters?: { statut?: string; page?: number }) {
+  const statut = filters?.statut ?? "en_attente";
+  const page = filters?.page ?? 1;
+  const take = 50;
+  const skip = (page - 1) * take;
+
+  const [items, total] = await Promise.all([
+    prisma.prospectCandidat.findMany({
+      where: { statut },
+      orderBy: { scrapedAt: "desc" },
+      take,
+      skip,
+    }),
+    prisma.prospectCandidat.count({ where: { statut } }),
+  ]);
+
+  return { items, total, page };
+}
+
+// ---------------------------------------------------------------------------
+// approveCandidat
+// ---------------------------------------------------------------------------
+export async function approveCandidat(id: string) {
+  const candidat = await prisma.prospectCandidat.findUnique({ where: { id } });
+  if (!candidat) throw new Error("Candidat introuvable");
+
+  const knownSources: ProspectSource[] = ["sia", "local_ch", "fao", "google", "manual", "referral"];
+  const source: ProspectSource = knownSources.includes(candidat.source as ProspectSource)
+    ? (candidat.source as ProspectSource)
+    : "manual";
+
+  const typeMap: Record<string, ProspectType> = {
+    architecte: "architecte",
+    decorateur: "decorateur",
+    poseur: "poseur",
+    designer: "designer",
+    agenceur: "agenceur",
+    carreleur: "carreleur",
+  };
+  const type: ProspectType = (candidat.type && typeMap[candidat.type])
+    ? typeMap[candidat.type]
+    : "architecte";
+
+  const prospect = await prisma.prospect.create({
+    data: {
+      nomEntreprise: candidat.nomEntreprise,
+      type,
+      ville: candidat.ville ?? null,
+      canton: candidat.canton ?? "VD",
+      codePostal: candidat.codePostal ?? null,
+      adresse: candidat.adresse ?? null,
+      email: candidat.email ?? null,
+      telephone: candidat.telephone ?? null,
+      siteWeb: candidat.siteWeb ?? null,
+      source,
+    },
+  });
+
+  const score = calculateScore(prospect);
+  await prisma.prospect.update({ where: { id: prospect.id }, data: { score } });
+
+  await prisma.prospectCandidat.update({
+    where: { id },
+    data: { statut: "approuve", reviewedAt: new Date() },
+  });
+
+  revalidatePath("/queue");
+  revalidatePath("/prospects");
+}
+
+// ---------------------------------------------------------------------------
+// rejectCandidat
+// ---------------------------------------------------------------------------
+export async function rejectCandidat(id: string, reason?: string) {
+  await prisma.prospectCandidat.update({
+    where: { id },
+    data: {
+      statut: "rejete",
+      reviewedAt: new Date(),
+      rejectedReason: reason ?? null,
+    },
+  });
+  revalidatePath("/queue");
+}
+
+// ---------------------------------------------------------------------------
+// getSignalsCount
+// ---------------------------------------------------------------------------
+export async function getSignalsCount() {
+  return prisma.signal.count({ where: { lu: false } });
+}
+
+// ---------------------------------------------------------------------------
+// getSignals
+// ---------------------------------------------------------------------------
+export async function getSignals(lu?: boolean) {
+  return prisma.signal.findMany({
+    where: lu !== undefined ? { lu } : undefined,
+    include: { prospect: { select: { id: true, nomEntreprise: true } } },
+    orderBy: { detecteLe: "desc" },
+  });
+}
+
+// ---------------------------------------------------------------------------
+// markSignalRead
+// ---------------------------------------------------------------------------
+export async function markSignalRead(id: string) {
+  await prisma.signal.update({ where: { id }, data: { lu: true } });
+  revalidatePath("/veille");
+}
+
+// ---------------------------------------------------------------------------
 // updateProspectScore
 // ---------------------------------------------------------------------------
 export async function updateProspectScore(id: string) {

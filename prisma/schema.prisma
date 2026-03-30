@@ -11,6 +11,9 @@ enum ProspectType {
   architecte
   decorateur
   poseur
+  designer
+  agenceur
+  carreleur
 }
 
 enum PipelineStatus {
@@ -64,6 +67,7 @@ model Prospect {
   contacts            Contact[]
   notes               Note[]
   projets             ProjetDetecte[]
+  signals             Signal[]
 
   creeLe              DateTime        @default(now())
   misAJourLe          DateTime        @updatedAt
@@ -113,4 +117,53 @@ model ProjetDetecte {
   prospectId    String?
 
   dateDetection DateTime @default(now())
+}
+
+model ProspectCandidat {
+  id               String    @id @default(cuid())
+  nomEntreprise    String
+  type             String?
+  ville            String?
+  canton           String?
+  codePostal       String?
+  adresse          String?
+  email            String?
+  telephone        String?
+  siteWeb          String?
+  contactPrincipal String?
+  specialisations  String[]  @default([])
+  source           String
+  sourceUrl        String?
+  scrapedAt        DateTime  @default(now())
+  rawData          Json?
+  matchScore       Float?
+  matchProspectId  String?
+  statut           String    @default("en_attente")
+  reviewedAt       DateTime?
+  rejectedReason   String?
+}
+
+model Signal {
+  id          String    @id @default(cuid())
+  type        String
+  titre       String
+  description String?
+  sourceUrl   String?
+  detecteLe   DateTime  @default(now())
+  lu          Boolean   @default(false)
+  prospectId  String?
+  prospect    Prospect? @relation(fields: [prospectId], references: [id], onDelete: SetNull)
+}
+
+model ScrapeRun {
+  id         String    @id @default(cuid())
+  source     String
+  canton     String?
+  debutLe    DateTime  @default(now())
+  finLe      DateTime?
+  nbTrouves  Int       @default(0)
+  nbNouveau  Int       @default(0)
+  nbDoublons Int       @default(0)
+  erreurs    Json?
+  statut     String    @default("en_cours")
 }

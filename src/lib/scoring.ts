@@ -43,6 +43,12 @@ export function calculateScore(
     score += 10;
   }
 
+  // Source haute qualite (SIA / FAO): +5
+  const highQualitySources = ["sia", "fao"];
+  if (highQualitySources.includes(prospect.source)) {
+    score += 5;
+  }
+
   // Proximite Lausanne / Riviera: +10
   const proximityVilles = [
     "lausanne",

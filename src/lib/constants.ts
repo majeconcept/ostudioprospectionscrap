@@ -2,6 +2,9 @@ export const PROSPECT_TYPES = {
   architecte: "Architecte",
   decorateur: "Décorateur",
   poseur: "Poseur",
+  designer: "Designer",
+  agenceur: "Agenceur",
+  carreleur: "Carreleur",
 } as const;
 
 export const PIPELINE_STATUSES = {
