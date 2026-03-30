@@ -23,6 +23,7 @@ import { Separator } from "@/components/ui/separator";
 import { Button } from "@/components/ui/button";
 import { AddNoteForm } from "@/components/add-note-form";
 import { StatusChanger } from "@/components/status-changer";
+import { EnrichButton } from "@/components/enrich-button";
 import {
   ArrowLeft,
   MapPin,
@@ -323,7 +324,8 @@ export default async function ProspectDetailPage({
             <CardHeader>
               <CardTitle className="text-base">Actions</CardTitle>
             </CardHeader>
-            <CardContent>
+            <CardContent className="space-y-3">
+              <EnrichButton prospectId={prospect.id} />
               <form action={deleteWithId}>
                 <Button
                   type="submit"

@@ -347,3 +347,44 @@ export async function updateProspectScore(id: string) {
   });
   revalidatePath(`/prospects/${id}`);
 }
+
+// ---------------------------------------------------------------------------
+// enrichProspect — lance l'enrichissement web pour un prospect
+// ---------------------------------------------------------------------------
+export async function enrichProspect(id: string): Promise<{ fields: string[] }> {
+  const prospect = await prisma.prospect.findUnique({
+    where: { id },
+    select: {
+      id: true,
+      nomEntreprise: true,
+      ville: true,
+      adresse: true,
+      codePostal: true,
+      telephone: true,
+      email: true,
+      siteWeb: true,
+      instagram: true,
+      linkedinEntreprise: true,
+      source: true,
+    },
+  });
+  if (!prospect) throw new Error("Prospect introuvable");
+
+  const { enrichOne } = await import("./enrich");
+  const result = await enrichOne(prospect, prisma);
+
+  if (result.updated > 0) {
+    // Recalculer le score après enrichissement
+    const updated = await prisma.prospect.findUnique({
+      where: { id },
+      include: { projets: true },
+    });
+    if (updated) {
+      const score = calculateScore(updated);
+      await prisma.prospect.update({ where: { id }, data: { score } });
+    }
+    revalidatePath(`/prospects/${id}`);
+  }
+
+  return { fields: result.fields };
+}
