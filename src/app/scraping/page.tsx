@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/table";
 import { Bot, Activity, Search, Clock } from "lucide-react";
 import { ScrapingTrigger } from "./scraping-trigger";
+import { PipelineTrigger } from "./pipeline-trigger";
 
 function statutBadge(statut: string) {
   const map: Record<string, string> = {
@@ -69,6 +70,9 @@ export default async function ScrapingPage() {
         </div>
         <ScrapingTrigger isRunning={hasRunning} />
       </div>
+
+      {/* Pipeline Engine */}
+      <PipelineTrigger />
 
       {/* Stats cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">

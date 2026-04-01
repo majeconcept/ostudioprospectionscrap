@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { SOURCES } from "@/lib/constants";
+import { ScoreBadge, ScoreSeuilBadge } from "@/components/score-badge";
 
 function Row({ icon, label, value, href }: {
   icon: React.ReactNode;
@@ -147,6 +148,15 @@ export default async function CandidatDetailPage({
             <Badge variant="outline" className={`text-xs shrink-0 ${STATUT_COLORS[candidat.statut] ?? ""}`}>
               {STATUT_LABELS[candidat.statut] ?? candidat.statut}
             </Badge>
+            <ScoreBadge
+              id={candidat.id}
+              score={candidat.matchScore != null ? Math.round(candidat.matchScore) : null}
+              scoreManual={candidat.scoreManual ?? false}
+              type="candidat"
+            />
+            {candidat.matchScore != null && (
+              <ScoreSeuilBadge score={Math.round(candidat.matchScore)} />
+            )}
           </div>
           <p className="text-sm text-muted-foreground mt-0.5">
             {[candidat.ville, candidat.canton].filter(Boolean).join(", ")} ·{" "}

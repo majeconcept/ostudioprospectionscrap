@@ -40,6 +40,7 @@ enum ProspectSource {
   local_ch
   fao
   google
+  google_maps
   manual
   referral
 }
@@ -72,6 +73,21 @@ model Prospect {
   uid                 String?         // Zefix CHE-XXX.XXX.XXX
   enrichedAt          DateTime?       // dernier enrichissement
 
+  // Champs pipeline enrichissement
+  langue              String          @default("fr")
+  scoreQualification  Int?            // score 0-100 calculé par prospect-engine
+  scoreDetail         Json?           // détail des points par catégorie
+  scoreManual         Boolean         @default(false) // true si score modifié manuellement
+  googleMapsUrl       String?
+  googleRating        Float?
+  googleReviewCount   Int?
+  instagramHandle     String?
+  instagramFollowers  Int?
+  linkedinUrl         String?
+  facebookUrl         String?
+  pressArticles       Json?
+  lastEnrichedPipelineAt DateTime?
+
   creeLe              DateTime        @default(now())
   misAJourLe          DateTime        @updatedAt
 
@@ -79,6 +95,7 @@ model Prospect {
   @@index([type])
   @@index([statutPipeline])
   @@index([score(sort: Desc)])
+  @@index([scoreQualification(sort: Desc)])
 }
 
 model Contact {
@@ -144,6 +161,21 @@ model ProspectCandidat {
   statut           String    @default("en_attente")
   reviewedAt       DateTime?
   rejectedReason   String?
+
+  // Champs pipeline enrichissement
+  scoreDetail      Json?
+  scoreManual      Boolean   @default(false)
+  langue           String    @default("fr")
+  googleMapsUrl    String?
+  googleRating     Float?
+  googleReviewCount Int?
+  instagramHandle  String?
+  instagramFollowers Int?
+  linkedinUrl      String?
+  facebookUrl      String?
+  pressArticles    Json?
+
+  @@unique([nomEntreprise, ville])
 }
 
 model Signal {
@@ -156,6 +188,25 @@ model Signal {
   lu          Boolean   @default(false)
   prospectId  String?
   prospect    Prospect? @relation(fields: [prospectId], references: [id], onDelete: SetNull)
+}
+
+model PipelineJob {
+  id         String    @id @default(cuid())
+  query      String
+  ville      String
+  canton     String?
+  langue     String    @default("fr")
+  source     String    @default("google_maps")
+  status     String    @default("pending")
+  total      Int       @default(0)
+  done       Int       @default(0)
+  errors     Int       @default(0)
+  startedAt  DateTime?
+  finishedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([status])
+  @@index([createdAt(sort: Desc)])
 }
 
 model ScrapeRun {

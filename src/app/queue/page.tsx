@@ -13,6 +13,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Card, CardContent } from "@/components/ui/card";
+import { ScoreBadge } from "@/components/score-badge";
 import { Inbox, CheckCircle, XCircle, Inbox as InboxEmpty } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -142,6 +143,7 @@ export default async function QueuePage({
                     <TableHead>
                       <SortLink column="source">Source</SortLink>
                     </TableHead>
+                    <TableHead className="text-right">Score</TableHead>
                     <TableHead className="text-right">
                       <SortLink column="date" className="justify-end w-full">Date</SortLink>
                     </TableHead>
@@ -184,6 +186,15 @@ export default async function QueuePage({
                       </TableCell>
                       <TableCell className="text-muted-foreground text-xs">
                         {sourceLabel(c.source)}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <ScoreBadge
+                          id={c.id}
+                          score={c.matchScore != null ? Math.round(c.matchScore) : null}
+                          scoreManual={c.scoreManual ?? false}
+                          type="candidat"
+                          size="sm"
+                        />
                       </TableCell>
                       <TableCell className="text-right text-muted-foreground font-mono text-xs">
                         {new Date(c.scrapedAt).toLocaleDateString("fr-CH")}

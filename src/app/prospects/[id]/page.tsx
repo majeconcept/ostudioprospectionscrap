@@ -11,6 +11,7 @@ import {
   getPipelineColor,
 } from "@/lib/constants";
 import { getScoreColor, getScoreLabel } from "@/lib/scoring";
+import { ScoreBadge, ScoreSeuilBadge } from "@/components/score-badge";
 import {
   Card,
   CardHeader,
@@ -86,13 +87,14 @@ export default async function ProspectDetailPage({
             </span>
           </div>
         </div>
-        <div className="text-right">
-          <div className={`text-3xl font-bold font-mono ${getScoreColor(prospect.score)}`}>
-            {prospect.score}
-          </div>
-          <div className="text-xs text-muted-foreground">
-            {getScoreLabel(prospect.score)}
-          </div>
+        <div className="text-right flex flex-col items-end gap-1.5">
+          <ScoreBadge
+            id={prospect.id}
+            score={prospect.scoreQualification ?? prospect.score}
+            scoreManual={prospect.scoreManual ?? false}
+            type="prospect"
+          />
+          <ScoreSeuilBadge score={prospect.scoreQualification ?? prospect.score} />
         </div>
       </div>
 

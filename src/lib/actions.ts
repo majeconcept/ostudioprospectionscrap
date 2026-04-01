@@ -393,3 +393,29 @@ export async function enrichProspect(id: string): Promise<{ fields: string[] }> 
 
   return { fields: result.fields };
 }
+
+// ---------------------------------------------------------------------------
+// updateScore — modification manuelle du score (prospect ou candidat)
+// ---------------------------------------------------------------------------
+export async function updateScore(
+  id: string,
+  score: number,
+  type: "prospect" | "candidat"
+): Promise<void> {
+  const clamped = Math.max(0, Math.min(100, score));
+  if (type === "prospect") {
+    await prisma.prospect.update({
+      where: { id },
+      data: { scoreQualification: clamped, scoreManual: true },
+    });
+    revalidatePath("/prospects");
+    revalidatePath(`/prospects/${id}`);
+  } else {
+    await prisma.prospectCandidat.update({
+      where: { id },
+      data: { matchScore: clamped, scoreManual: true },
+    });
+    revalidatePath("/queue");
+    revalidatePath(`/queue/${id}`);
+  }
+}

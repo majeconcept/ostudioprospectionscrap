@@ -12,6 +12,7 @@ import {
 import { getScoreColor } from "@/lib/scoring";
 import { ProspectFilters } from "@/components/prospect-filters";
 import { SortLink } from "@/components/sort-link";
+import { ScoreBadge } from "@/components/score-badge";
 import { Pager } from "@/components/pager";
 import { Suspense } from "react";
 import {
@@ -203,8 +204,14 @@ export default async function ProspectsPage({
                     <TableCell className="text-muted-foreground text-xs font-mono">
                       {p.canton}
                     </TableCell>
-                    <TableCell className={`text-right font-mono ${getScoreColor(p.score)}`}>
-                      {p.score}
+                    <TableCell className="text-right">
+                      <ScoreBadge
+                        id={p.id}
+                        score={p.scoreQualification ?? p.score}
+                        scoreManual={p.scoreManual ?? false}
+                        type="prospect"
+                        size="sm"
+                      />
                     </TableCell>
                     <TableCell>
                       <div className="flex items-center gap-2">
