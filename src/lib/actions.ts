@@ -1,7 +1,7 @@
 "use server";
 
 import { prisma } from "@/lib/db";
-import { calculateScore } from "@/lib/scoring";
+import { calculateScoreDetail } from "@/lib/scoring";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import {
@@ -13,12 +13,41 @@ import {
 import { PIPELINE_STATUS_ORDER } from "@/lib/constants";
 
 // ---------------------------------------------------------------------------
+// applyScoreV2 — recalcule et persiste le scoring v2 pour un prospect
+//
+// Utilisé après chaque création / approbation / enrichissement.
+// Écrit scoreQualification + scoreDetail + tierQualification + score (legacy
+// synchronisé pour rétrocompat dashboard/pipeline).
+//
+// NB: le `tier` ici est ABSOLU (75/50) — provisoire pour une création unitaire.
+// Le tier DÉFINITIF par percentile est recalculé par `npm run rescore` (batch).
+// ---------------------------------------------------------------------------
+async function applyScoreV2(id: string): Promise<void> {
+  const p = await prisma.prospect.findUnique({
+    where: { id },
+    include: { projets: true },
+  });
+  if (!p) return;
+  const d = calculateScoreDetail(p);
+  await prisma.prospect.update({
+    where: { id },
+    data: {
+      scoreQualification: d.total,
+      score: d.total,
+      scoreDetail: d as never,
+      tierQualification: d.tier,
+    },
+  });
+}
+
+// ---------------------------------------------------------------------------
 // getProspects
 // ---------------------------------------------------------------------------
 export async function getProspects(filters?: {
   type?: string;
   statutPipeline?: string;
   q?: string;
+  tier?: string;
 }) {
   const where: Record<string, unknown> = {};
 
@@ -27,6 +56,9 @@ export async function getProspects(filters?: {
   }
   if (filters?.statutPipeline && filters.statutPipeline !== "all") {
     where.statutPipeline = filters.statutPipeline as PipelineStatus;
+  }
+  if (filters?.tier && filters.tier !== "all") {
+    where.tierQualification = filters.tier;
   }
   if (filters?.q) {
     where.OR = [
@@ -43,7 +75,11 @@ export async function getProspects(filters?: {
         select: { contacts: true, notes: true, projets: true },
       },
     },
-    orderBy: { score: "desc" },
+    // Tri par score v2 en priorité, fallback score legacy
+    orderBy: [
+      { scoreQualification: { sort: "desc", nulls: "last" } },
+      { score: "desc" },
+    ],
   });
 }
 
@@ -88,11 +124,7 @@ export async function createProspect(formData: FormData) {
     },
   });
 
-  const score = calculateScore(prospect);
-  await prisma.prospect.update({
-    where: { id: prospect.id },
-    data: { score },
-  });
+  await applyScoreV2(prospect.id);
 
   redirect(`/prospects/${prospect.id}`);
 }
@@ -264,7 +296,10 @@ export async function approveCandidat(id: string) {
   const candidat = await prisma.prospectCandidat.findUnique({ where: { id } });
   if (!candidat) throw new Error("Candidat introuvable");
 
-  const knownSources: ProspectSource[] = ["sia", "local_ch", "fao", "google", "manual", "referral"];
+  const knownSources: ProspectSource[] = [
+    "sia", "local_ch", "fao", "google", "google_maps", "manual", "referral",
+    "places_api", "vsi_asai", "moneyhouse", "houzz", "linkedin",
+  ];
   const source: ProspectSource = knownSources.includes(candidat.source as ProspectSource)
     ? (candidat.source as ProspectSource)
     : "manual";
@@ -276,6 +311,7 @@ export async function approveCandidat(id: string) {
     designer: "designer",
     agenceur: "agenceur",
     carreleur: "carreleur",
+    pme_tertiaire: "pme_tertiaire",
   };
   const type: ProspectType = (candidat.type && typeMap[candidat.type])
     ? typeMap[candidat.type]
@@ -296,8 +332,7 @@ export async function approveCandidat(id: string) {
     },
   });
 
-  const score = calculateScore(prospect);
-  await prisma.prospect.update({ where: { id: prospect.id }, data: { score } });
+  await applyScoreV2(prospect.id);
 
   await prisma.prospectCandidat.update({
     where: { id },
@@ -364,17 +399,7 @@ export async function markSignalRead(id: string) {
 // updateProspectScore
 // ---------------------------------------------------------------------------
 export async function updateProspectScore(id: string) {
-  const prospect = await prisma.prospect.findUnique({
-    where: { id },
-    include: { projets: true },
-  });
-  if (!prospect) return;
-
-  const score = calculateScore(prospect);
-  await prisma.prospect.update({
-    where: { id },
-    data: { score },
-  });
+  await applyScoreV2(id);
   revalidatePath(`/prospects/${id}`);
 }
 
@@ -407,15 +432,8 @@ export async function enrichProspect(id: string): Promise<{ fields: string[] }> 
   const result = await enrichOne(prospect, prisma);
 
   if (result.updated > 0) {
-    // Recalculer le score après enrichissement
-    const updated = await prisma.prospect.findUnique({
-      where: { id },
-      include: { projets: true },
-    });
-    if (updated) {
-      const score = calculateScore(updated);
-      await prisma.prospect.update({ where: { id }, data: { score } });
-    }
+    // Recalculer le score v2 après enrichissement
+    await applyScoreV2(id);
     revalidatePath(`/prospects/${id}`);
   }
 

@@ -17,9 +17,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Bot, Activity, Search, Clock } from "lucide-react";
-import { ScrapingTrigger } from "./scraping-trigger";
-import { PipelineTrigger } from "./pipeline-trigger";
-import { PlacesSearchTrigger } from "./places-search-trigger";
+import { ScrapPanel } from "./scrap-panel";
 
 function statutBadge(statut: string) {
   const map: Record<string, string> = {
@@ -69,14 +67,10 @@ export default async function ScrapingPage() {
           <Bot className="h-6 w-6" />
           <h1 className="text-2xl font-semibold tracking-tight">Dashboard Scraping</h1>
         </div>
-        <ScrapingTrigger isRunning={hasRunning} />
       </div>
 
-      {/* Pipeline Engine (VPS Hetzner) */}
-      <PipelineTrigger />
-
-      {/* Recherche Google Places (direct depuis Next.js) */}
-      <PlacesSearchTrigger />
+      {/* Panneau de scraping unifié (Places / Pipeline / Zefix) */}
+      <ScrapPanel isRunning={hasRunning} />
 
       {/* Stats cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">

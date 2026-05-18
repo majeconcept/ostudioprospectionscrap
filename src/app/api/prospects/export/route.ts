@@ -5,11 +5,13 @@ export async function GET(req: NextRequest) {
   const searchParams = req.nextUrl.searchParams;
   const type = searchParams.get("type") ?? undefined;
   const statut = searchParams.get("statut") ?? undefined;
+  const tier = searchParams.get("tier") ?? undefined;
   const q = searchParams.get("q") ?? undefined;
 
   const where: Record<string, unknown> = {};
   if (type && type !== "all") where.type = type;
   if (statut && statut !== "all") where.statutPipeline = statut;
+  if (tier && tier !== "all") where.tierQualification = tier;
   if (q) {
     where.OR = [
       { nomEntreprise: { contains: q, mode: "insensitive" } },
@@ -19,7 +21,11 @@ export async function GET(req: NextRequest) {
 
   const prospects = await prisma.prospect.findMany({
     where,
-    orderBy: { creeLe: "desc" },
+    // Liste d'appel : meilleurs scores en premier
+    orderBy: [
+      { scoreQualification: { sort: "desc", nulls: "last" } },
+      { score: "desc" },
+    ],
     select: {
       nomEntreprise: true,
       type: true,
@@ -31,6 +37,10 @@ export async function GET(req: NextRequest) {
       adresse: true,
       score: true,
       scoreQualification: true,
+      tierQualification: true,
+      signalAchat: true,
+      googleRating: true,
+      googleReviewCount: true,
       statutPipeline: true,
       source: true,
       creeLe: true,
@@ -39,20 +49,26 @@ export async function GET(req: NextRequest) {
   });
 
   const headers = [
-    "Entreprise", "Type", "Ville", "Canton", "Téléphone", "Email",
-    "Site web", "Adresse", "Score", "Statut", "Source", "Date", "Note",
+    "Entreprise", "Type", "Tier", "Score", "Ville", "Canton",
+    "Téléphone", "Email", "Site web", "Adresse",
+    "Note Google", "Avis Google", "Signal achat",
+    "Statut", "Source", "Date", "Note",
   ];
 
   const rows = prospects.map((p) => [
     p.nomEntreprise,
     p.type,
+    p.tierQualification ?? "",
+    String(p.scoreQualification ?? p.score),
     p.ville ?? "",
     p.canton,
     p.telephone ?? "",
     p.email ?? "",
     p.siteWeb ?? "",
     p.adresse ?? "",
-    String(p.scoreQualification ?? p.score),
+    p.googleRating != null ? String(p.googleRating) : "",
+    p.googleReviewCount != null ? String(p.googleReviewCount) : "",
+    p.signalAchat ?? "",
     p.statutPipeline,
     p.source,
     new Date(p.creeLe).toLocaleDateString("fr-CH"),

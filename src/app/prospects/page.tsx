@@ -9,7 +9,7 @@ import {
   getTypeColor,
   getPipelineColor,
 } from "@/lib/constants";
-import { getScoreColor } from "@/lib/scoring";
+import { getScoreColor, getTierColor } from "@/lib/scoring";
 import { ProspectFilters } from "@/components/prospect-filters";
 import { SortLink } from "@/components/sort-link";
 import { ScoreBadge } from "@/components/score-badge";
@@ -71,17 +71,17 @@ export default async function ProspectsPage({
   searchParams,
 }: {
   searchParams: Promise<{
-    type?: string; statut?: string; q?: string;
+    type?: string; statut?: string; q?: string; tier?: string;
     sort?: string; order?: string; page?: string;
   }>;
 }) {
-  const { type, statut, q, sort, order, page: pageParam } = await searchParams;
+  const { type, statut, q, tier, sort, order, page: pageParam } = await searchParams;
   const sortCol = (sort as SortCol) ?? "score";
   const sortOrder: SortOrder = order === "desc" ? "desc" : "asc";
   const PAGE_SIZE = 50;
   const currentPage = Math.max(1, parseInt(pageParam ?? "1", 10));
 
-  const raw = await getProspects({ type, statutPipeline: statut, q });
+  const raw = await getProspects({ type, statutPipeline: statut, q, tier });
 
   // Attacher le score de complétude
   const prospects = raw.map((p) => ({
@@ -130,7 +130,7 @@ export default async function ProspectsPage({
           </Badge>
         </div>
         <div className="flex items-center gap-2">
-          <ExportCsvButton type={type} statut={statut} q={q} />
+          <ExportCsvButton type={type} statut={statut} q={q} tier={tier} />
           <Link
             href="/prospects/new"
             className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg bg-primary text-primary-foreground text-sm font-medium transition-colors hover:bg-primary/80"
@@ -145,6 +145,7 @@ export default async function ProspectsPage({
         currentType={type}
         currentStatut={statut}
         currentSearch={q}
+        currentTier={tier}
       />
 
       <Suspense>
@@ -176,6 +177,7 @@ export default async function ProspectsPage({
                   <TableHead className="text-right">
                     <SortLink column="score" className="justify-end w-full">Score</SortLink>
                   </TableHead>
+                  <TableHead>Tier</TableHead>
                   <TableHead>
                     <SortLink column="completude">Infos</SortLink>
                   </TableHead>
@@ -216,6 +218,20 @@ export default async function ProspectsPage({
                         type="prospect"
                         size="sm"
                       />
+                    </TableCell>
+                    <TableCell>
+                      {p.tierQualification ? (
+                        <Badge
+                          variant="outline"
+                          className={`font-mono font-bold ${getTierColor(
+                            p.tierQualification as "A" | "B" | "C",
+                          )}`}
+                        >
+                          {p.tierQualification}
+                        </Badge>
+                      ) : (
+                        <span className="text-muted-foreground text-xs">{"—"}</span>
+                      )}
                     </TableCell>
                     <TableCell>
                       <div className="flex items-center gap-2">

@@ -18,10 +18,12 @@ export function ProspectFilters({
   currentType,
   currentStatut,
   currentSearch,
+  currentTier,
 }: {
   currentType?: string;
   currentStatut?: string;
   currentSearch?: string;
+  currentTier?: string;
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -91,6 +93,21 @@ export function ProspectFilters({
               {label}
             </SelectItem>
           ))}
+        </SelectContent>
+      </Select>
+
+      <Select
+        value={currentTier ?? "all"}
+        onValueChange={(v) => pushParams({ tier: v })}
+      >
+        <SelectTrigger className="w-[150px]">
+          <SelectValue placeholder="Tier" />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="all">Tous les tiers</SelectItem>
+          <SelectItem value="A">Tier A — Prioritaire</SelectItem>
+          <SelectItem value="B">Tier B — Standard</SelectItem>
+          <SelectItem value="C">Tier C — Nurturing</SelectItem>
         </SelectContent>
       </Select>
 

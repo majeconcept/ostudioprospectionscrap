@@ -7,13 +7,15 @@ interface Props {
   type?: string;
   statut?: string;
   q?: string;
+  tier?: string;
 }
 
-export function ExportCsvButton({ type, statut, q }: Props) {
+export function ExportCsvButton({ type, statut, q, tier }: Props) {
   function handleExport() {
     const params = new URLSearchParams();
     if (type && type !== "all") params.set("type", type);
     if (statut && statut !== "all") params.set("statut", statut);
+    if (tier && tier !== "all") params.set("tier", tier);
     if (q) params.set("q", q);
     window.location.href = `/api/prospects/export?${params.toString()}`;
   }

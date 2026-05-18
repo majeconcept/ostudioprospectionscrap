@@ -12,7 +12,7 @@
 import "dotenv/config";
 import { PrismaClient } from "../../src/generated/prisma/client";
 import { PrismaNeon } from "@prisma/adapter-neon";
-import { calculateScore } from "../../src/lib/scoring";
+import { calculateScoreDetail } from "../../src/lib/scoring";
 
 // ─── Config ───────────────────────────────────────────────────────────────────
 
@@ -214,10 +214,16 @@ async function main() {
           },
         });
 
-        const score = calculateScore(created);
-        if (score > 0) {
-          await prisma.prospect.update({ where: { id: created.id }, data: { score } });
-        }
+        const d = calculateScoreDetail(created);
+        await prisma.prospect.update({
+          where: { id: created.id },
+          data: {
+            score: d.total,
+            scoreQualification: d.total,
+            scoreDetail: d as never,
+            tierQualification: d.tier,
+          },
+        });
 
         totalInserted++;
         if (totalInserted % 25 === 0) process.stdout.write(`  ✓ ${totalInserted} insérés...\r`);
