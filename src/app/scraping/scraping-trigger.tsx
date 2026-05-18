@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Bot, Loader2, RefreshCw } from "lucide-react";
+import { Bot, Loader2, RefreshCw, StopCircle } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { triggerZefixScraper } from "./scraping-actions";
+import { triggerZefixScraper, stopScrapeRuns } from "./scraping-actions";
 
 interface Props {
   isRunning: boolean;
@@ -50,6 +50,17 @@ export function ScrapingTrigger({ isRunning }: Props) {
           </>
         )}
       </Button>
+      {isRunning && (
+        <Button
+          onClick={async () => { await stopScrapeRuns(); router.refresh(); }}
+          variant="destructive"
+          size="sm"
+          className="gap-2"
+        >
+          <StopCircle className="h-4 w-4" />
+          Forcer l&apos;arrêt
+        </Button>
+      )}
       <Button onClick={() => router.refresh()} variant="outline" size="sm" title="Rafraîchir">
         <RefreshCw className="h-4 w-4" />
       </Button>

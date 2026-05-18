@@ -219,15 +219,32 @@ export async function getProspectsByStatus() {
 // ---------------------------------------------------------------------------
 // getCandidats
 // ---------------------------------------------------------------------------
-export async function getCandidats(filters?: { statut?: string }) {
+export async function getCandidats(filters?: {
+  statut?: string;
+  q?: string;
+  type?: string;
+  canton?: string;
+  source?: string;
+}) {
   const statut = filters?.statut ?? "en_attente";
+
+  const where: Record<string, unknown> = { statut };
+  if (filters?.type) where.type = filters.type;
+  if (filters?.canton) where.canton = filters.canton;
+  if (filters?.source) where.source = filters.source;
+  if (filters?.q) {
+    where.OR = [
+      { nomEntreprise: { contains: filters.q, mode: "insensitive" } },
+      { ville: { contains: filters.q, mode: "insensitive" } },
+    ];
+  }
 
   const [items, total] = await Promise.all([
     prisma.prospectCandidat.findMany({
-      where: { statut },
+      where,
       orderBy: { scrapedAt: "desc" },
     }),
-    prisma.prospectCandidat.count({ where: { statut } }),
+    prisma.prospectCandidat.count({ where }),
   ]);
 
   return { items, total };
@@ -289,6 +306,17 @@ export async function approveCandidat(id: string) {
 
   revalidatePath("/queue");
   revalidatePath("/prospects");
+}
+
+// ---------------------------------------------------------------------------
+// clearQueue — supprime tous les candidats d'un statut donné
+// ---------------------------------------------------------------------------
+export async function clearQueue(statut: string): Promise<{ count: number }> {
+  const { count } = await prisma.prospectCandidat.deleteMany({
+    where: { statut },
+  });
+  revalidatePath("/queue");
+  return { count };
 }
 
 // ---------------------------------------------------------------------------

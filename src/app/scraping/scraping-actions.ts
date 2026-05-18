@@ -59,6 +59,14 @@ export async function getPipelineJobs(): Promise<Array<{
   } catch { return []; }
 }
 
+export async function stopScrapeRuns(): Promise<void> {
+  await prisma.scrapeRun.updateMany({
+    where: { statut: "en_cours" },
+    data: { statut: "erreur", finLe: new Date() },
+  });
+  revalidatePath("/scraping");
+}
+
 export async function triggerZefixScraper(): Promise<{ ok: boolean; error?: string }> {
   // Vérifier qu'aucun run n'est déjà en cours
   const running = await prisma.scrapeRun.findFirst({

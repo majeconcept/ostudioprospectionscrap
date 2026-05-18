@@ -14,6 +14,7 @@ enum ProspectType {
   designer
   agenceur
   carreleur
+  pme_tertiaire
 }
 
 enum PipelineStatus {
@@ -33,6 +34,13 @@ enum Specialisation {
   neuf
   bureaux
   public
+  // Sous-secteurs PME tertiaire
+  avocats_notaires
+  fiduciaire
+  fintech
+  biotech
+  agence_com
+  conseil
 }
 
 enum ProspectSource {
@@ -43,6 +51,21 @@ enum ProspectSource {
   google_maps
   manual
   referral
+  places_api
+  vsi_asai
+  moneyhouse
+  houzz
+  linkedin
+}
+
+// Signal d'achat — surtout utile pour le scoring PME tertiaire (modèle B)
+enum SignalAchat {
+  aucun
+  demenagement
+  levee_fonds
+  croissance_effectif
+  permis_construire
+  recommandation
 }
 
 model Prospect {
@@ -88,6 +111,18 @@ model Prospect {
   pressArticles       Json?
   lastEnrichedPipelineAt DateTime?
 
+  // Scoring v2 — signal d'achat (utile pour modèle PME tertiaire)
+  signalAchat         SignalAchat?    @default(aucun)
+  dateSignalAchat     DateTime?
+
+  // Tier calculé à partir de scoreQualification — pour filtrage rapide
+  // "A" = >=75, "B" = 50-74, "C" = <50
+  tierQualification   String?
+
+  // Bridge Odoo CRM — push des Tier A
+  pushedToOdooAt      DateTime?
+  odooLeadId          Int?
+
   creeLe              DateTime        @default(now())
   misAJourLe          DateTime        @updatedAt
 
@@ -96,6 +131,8 @@ model Prospect {
   @@index([statutPipeline])
   @@index([score(sort: Desc)])
   @@index([scoreQualification(sort: Desc)])
+  @@index([tierQualification])
+  @@index([signalAchat])
 }
 
 model Contact {

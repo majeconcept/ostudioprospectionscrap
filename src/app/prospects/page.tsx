@@ -30,6 +30,7 @@ import {
 } from "@/components/ui/table";
 import { Plus, Users, Phone, Mail, Globe, MapPin } from "lucide-react";
 import Link from "next/link";
+import { ExportCsvButton } from "@/components/export-csv-button";
 
 type SortCol = "nom" | "type" | "ville" | "canton" | "score" | "completude" | "date";
 type SortOrder = "asc" | "desc";
@@ -128,13 +129,16 @@ export default async function ProspectsPage({
             {sorted.length}
           </Badge>
         </div>
-        <Link
-          href="/prospects/new"
-          className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg bg-primary text-primary-foreground text-sm font-medium transition-colors hover:bg-primary/80"
-        >
-          <Plus className="h-4 w-4" />
-          Ajouter
-        </Link>
+        <div className="flex items-center gap-2">
+          <ExportCsvButton type={type} statut={statut} q={q} />
+          <Link
+            href="/prospects/new"
+            className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg bg-primary text-primary-foreground text-sm font-medium transition-colors hover:bg-primary/80"
+          >
+            <Plus className="h-4 w-4" />
+            Ajouter
+          </Link>
+        </div>
       </div>
 
       <ProspectFilters

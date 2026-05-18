@@ -19,6 +19,7 @@ import {
 import { Bot, Activity, Search, Clock } from "lucide-react";
 import { ScrapingTrigger } from "./scraping-trigger";
 import { PipelineTrigger } from "./pipeline-trigger";
+import { PlacesSearchTrigger } from "./places-search-trigger";
 
 function statutBadge(statut: string) {
   const map: Record<string, string> = {
@@ -71,8 +72,11 @@ export default async function ScrapingPage() {
         <ScrapingTrigger isRunning={hasRunning} />
       </div>
 
-      {/* Pipeline Engine */}
+      {/* Pipeline Engine (VPS Hetzner) */}
       <PipelineTrigger />
+
+      {/* Recherche Google Places (direct depuis Next.js) */}
+      <PlacesSearchTrigger />
 
       {/* Stats cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">

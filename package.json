@@ -8,7 +8,9 @@
     "start": "next start",
     "lint": "eslint",
     "scrape": "tsx --env-file=.env.local scripts/scraper/zefix.ts",
-    "enrich": "tsx --env-file=.env.local scripts/enricher/index.ts"
+    "enrich": "tsx --env-file=.env.local scripts/enricher/index.ts",
+    "rescore": "tsx --env-file=.env.local scripts/recalculate-scores.ts",
+    "enrich-places": "tsx --env-file=.env.local scripts/enrich-places.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.3.0",
